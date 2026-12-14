@@ -1,0 +1,13 @@
+PWA_Catalogo_3D_v0.4_Kit — Beta instalable limpia (sin datos privados embebidos)
+
+Contenido verificado:
+- index.html: App Buscador 3D v0.4 sin enlaces privados ni datos personales.
+- manifest.json: Manifiesto PWA con iconos PNG 192x192, 512x512 y 512x512 maskable.
+- sw.js: Service Worker offline con limpieza de caché acotada exclusivamente al prefijo "biblioteca-3d-pwa-".
+- icon-192.png, icon-512.png, icon-512-maskable.png: Íconos PNG listos para Android/Chrome.
+
+Despliegue beta recomendado (Netlify Drop — sitio dedicado):
+1. Descomprimir este ZIP en una carpeta.
+2. Entrar a https://app.netlify.com/drop (con tu cuenta de Netlify) y arrastrar la carpeta descomprimida.
+3. Abrir la URL HTTPS generada en Chrome Android -> menú (tres puntos) -> "Instalar aplicación" / "Añadir a pantalla de inicio".
+4. Dentro de la app instalada, tocar "Importar CSV / JSON" y cargar Control_Volumen_2.csv e Inventario_Pack_21.csv (548 registros esperados, 0 duplicados al reimportar).

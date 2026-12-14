@@ -1,0 +1,1106 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0f172a">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Biblioteca 3D — Buscador &amp; Mapa Rápido v0.4</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --border: #334155;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent-bg: rgba(56, 189, 248, 0.14);
+    --ok: #34d399;
+    --warn: #f59e0b;
+    --warn-bg: rgba(245, 158, 11, 0.15);
+    --err: #f87171;
+    --fav: #fbbf24;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    background: var(--bg); color: var(--text); line-height: 1.45;
+  }
+  .privacy-bar {
+    background: #172554; color: #bfdbfe; font-size: 0.78rem; padding: 6px 14px;
+    border-bottom: 1px solid #1e3a8a; text-align: center;
+  }
+  header {
+    position: sticky; top: 0; z-index: 20;
+    background: rgba(15, 23, 42, 0.96); backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--border); padding: 12px 16px;
+  }
+  .wrap { max-width: 1140px; margin: 0 auto; }
+  .top-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+  h1 { margin: 0; font-size: 1.15rem; }
+  .subtitle { font-size: 0.8rem; color: var(--muted); }
+  .search-bar { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  input[type="search"], select {
+    background: var(--card); color: var(--text); border: 1px solid var(--border);
+    border-radius: 10px; padding: 9px 13px; font-size: 0.92rem; outline: none;
+  }
+  input[type="search"] { flex: 1; min-width: 220px; }
+  input[type="search"]:focus, select:focus { border-color: var(--accent); }
+  button, .btn {
+    background: var(--accent-bg); color: var(--accent); border: 1px solid rgba(56,189,248,0.35);
+    border-radius: 10px; padding: 8px 13px; font-size: 0.85rem; font-weight: 600;
+    cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+  }
+  button:hover, .btn:hover { background: rgba(56,189,248,0.25); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn-ghost { background: transparent; color: var(--muted); border-color: var(--border); }
+  .btn-fav-active { background: rgba(251, 191, 36, 0.18); color: var(--fav); border-color: var(--fav); }
+  main { padding: 16px; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; align-items: center; }
+  .tab { background: var(--card); color: var(--muted); border: 1px solid var(--border); }
+  .tab.active { background: var(--accent); color: #0b1220; border-color: var(--accent); }
+  .mapa-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; margin-bottom: 20px;
+  }
+  .rubro-card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px;
+    transition: border-color .15s;
+  }
+  .rubro-card:hover { border-color: var(--accent); }
+  .rubro-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; }
+  .rubro-title { font-weight: 700; font-size: 0.98rem; }
+  .rubro-desc { font-size: 0.83rem; color: var(--muted); margin: 8px 0 10px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    font-size: 0.77rem; padding: 3px 9px; border-radius: 999px;
+    background: rgba(148,163,184,0.12); color: #e2e8f0; border: 1px solid var(--border);
+    cursor: pointer;
+  }
+  .chip:hover { border-color: var(--accent); color: var(--accent); }
+  .stats {
+    font-size: 0.85rem; color: var(--muted); margin-bottom: 12px;
+    display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; align-items: center;
+  }
+  .results-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 12px;
+  }
+  .item-card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 13px;
+    display: flex; flex-direction: column; justify-content: space-between; gap: 8px;
+  }
+  .item-card.warn { border-color: var(--warn); background: linear-gradient(180deg, var(--warn-bg), var(--card) 55%); }
+  .item-top { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+  .badge {
+    font-size: 0.71rem; font-weight: 700; padding: 3px 8px; border-radius: 6px;
+    background: rgba(56,189,248,0.15); color: var(--accent); white-space: nowrap;
+  }
+  .badge.warn { background: var(--warn-bg); color: var(--warn); }
+  .item-title { font-weight: 700; font-size: 0.95rem; margin: 2px 0; word-break: break-word; }
+  .item-meta { font-size: 0.78rem; color: var(--muted); }
+  .item-specs { font-size: 0.76rem; color: #94a3b8; display: flex; flex-wrap: wrap; gap: 8px; }
+  .item-note { font-size: 0.81rem; color: #cbd5e1; }
+  .item-footer { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 4px; flex-wrap: wrap; }
+  .fav-btn {
+    background: transparent; border: 1px solid var(--border); color: var(--muted);
+    padding: 4px 8px; border-radius: 8px; font-size: 0.85rem;
+  }
+  .fav-btn.is-fav { color: var(--fav); border-color: var(--fav); background: rgba(251,191,36,0.12); }
+  .import-box {
+    background: var(--card); border: 1px dashed var(--border); border-radius: 12px; padding: 14px;
+    margin-bottom: 16px; display: none;
+  }
+  .import-box.open { display: block; }
+  .status-ok { color: var(--ok); font-size: 0.84rem; }
+  .status-warn { color: var(--warn); font-size: 0.84rem; }
+  .status-err { color: var(--err); font-size: 0.84rem; }
+  .pager {
+    display: flex; justify-content: center; align-items: center; gap: 10px;
+    margin-top: 18px; flex-wrap: wrap;
+  }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="privacy-bar">🔒 Modo PWA Limpio v0.4 (cero datos privados embebidos). Importá tus CSV/JSON del Índice Maestro; quedan guardados solo en tu dispositivo.</div>
+<header>
+  <div class="wrap">
+    <div class="top-row">
+      <div>
+        <h1>🧊 Biblioteca 3D — Buscador &amp; Mapa Rápido</h1>
+        <div class="subtitle">PWA Beta v0.4 (Limpia) | Ender-3 V3 KE (220×220×240 mm) | Auditoría COM-015/016 aplicada</div>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button id="btnToggleImport" class="btn-ghost" type="button">📥 Importar CSV / JSON</button>
+        <button id="btnExportJson" class="btn-ghost" type="button">💾 Exportar JSON</button>
+        
+      </div>
+    </div>
+    <div class="search-bar">
+      <input id="q" type="search" placeholder="Buscá en español o inglés, con o sin tildes (ej: mate, soporte, stand, llavero, keychain, taller...)">
+      <select id="ramaFilter"><option value="">Todas las ramas</option></select>
+      <select id="fmtFilter">
+        <option value="">Todos los formatos</option>
+        <option value="STL">STL</option>
+        <option value="3MF">3MF</option>
+        <option value="ZIP">ZIP</option>
+        <option value="RAR">RAR / 7Z</option>
+        <option value="DXF">DXF</option>
+        <option value="OBJ">OBJ</option>
+        <option value="CARPETA">Carpetas / Packs</option>
+        <option value="DOCS">Docs / Perfiles</option>
+      </select>
+      <button id="btnFavFilter" class="btn-ghost" type="button">⭐ Favoritos (<span id="favCount">0</span>)</button>
+      <button id="btnReset" class="btn-ghost" type="button">Limpiar</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div id="importBox" class="import-box">
+    <strong>Importación segura por alias exactos de cabecera (CSV del Índice Maestro o respaldo JSON):</strong>
+    <p style="margin:6px 0 10px; font-size:0.83rem; color:var(--muted);">
+      Compatible con <code>Control_Volumen_2.csv</code>, <code>Inventario_Pack_21.csv</code>, <code>Inventario_Pack_22.csv</code>, <code>Inventario_Manufacturing.csv</code>, <code>Inventario_Baioli3D</code> y esquema COM-009. Conserva licencia, tamaño, ruta y combina notas sin sobreescribir.
+    </p>
+    <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+      <input id="fileInput" type="file" accept=".csv,.json" multiple>
+      <button id="btnClearImported" class="btn-ghost" type="button">🗑️ Borrar importados locales</button>
+      <span id="importMsg" class="status-ok"></span>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button id="tabMapa" class="tab active" type="button">🗺️ Mapa General / Disparador de Ideas</button>
+    <button id="tabCat" class="tab" type="button">🔎 Catálogo (<span id="totalCount">0</span>)</button>
+    <span id="storageBadge" class="item-meta" style="margin-left:auto;"></span>
+  </div>
+
+  <section id="secMapa">
+    <div style="margin-bottom:10px; font-size:0.86rem; color:var(--muted);">
+      Tocá cualquier <strong>rubro</strong> o <strong>etiqueta</strong> para filtrar el catálogo al instante y abrir la carpeta o archivo en Google Drive.
+    </div>
+    <div id="mapaGrid" class="mapa-grid"></div>
+  </section>
+
+  <section id="secCatalogo">
+    <div class="stats">
+      <div id="resultStats"></div>
+      <div id="activeFilterLabel" style="color:var(--accent);"></div>
+    </div>
+    <div id="resultsGrid" class="results-grid"></div>
+    <div id="pager" class="pager"></div>
+  </section>
+</main>
+
+<script>
+(() => {
+  "use strict";
+
+  const MAPA = [{"rama": "Hogar, bazar y organización", "icono": "🏠", "desc": "Mates (fútbol, personajes, cascos, yerberas), tazas, macetas, lámparas, cortantes, decoración de muros, jabonera, lapicero Kumiko, dispensador de cinta y Pack 21 Gadgets (528 archivos).", "chips": ["mate", "maceta", "lampara", "gadgets", "cortante", "taza", "muro", "jabonera", "organizador"]}, {"rama": "Soportes y uso diario", "icono": "📱", "desc": "Soportes de celular y joystick, soporte giratorio de pared, mosquetón con rosca, chapas para perros y carteles neón / sublimación.", "chips": ["soporte", "celular", "joystick", "pared", "mosqueton", "perros", "neon", "sublimacion"]}, {"rama": "Taller, herramientas y repuestos técnicos", "icono": "🔧", "desc": "Organizador de llaves y puntas (Bit Holder MK2), plantillas de carpintería, enrollador de correa, clips de cables, piezas FarmBot (22 archivos), repuestos RepRap y perfiles Orca Slicer.", "chips": ["taller", "llaves", "puntas", "carpinteria", "orca slicer", "repuesto", "cable", "farmbot"]}, {"rama": "Llaveros y merchandising", "icono": "🔑", "desc": "Pack gigante de llaveros Vol. 1 (524 elementos) + diseños propios en Baioli 3D (WAC, WAC Abogado, Ruedas Salvajes, Constanza, Walter, C15, Pucará y carpeta de nombres).", "chips": ["llavero", "wac", "ruedas salvajes", "baioli3d", "nombres", "3mf", "keychain"]}, {"rama": "Coleccionables, cultura pop y cosplay", "icono": "🦸", "desc": "Packs completos de Anime (81 subcarpetas), Dragon Ball, Marvel, Star Wars, Disney, Funkos, Chibis, Cartoons, Hello Kitty, cuentos, Rol/D&D y cascos/props de Cosplay.", "chips": ["anime", "dragon ball", "marvel", "star wars", "funko", "cosplay", "disney", "rol"]}, {"rama": "Juguetes, didácticos y modelismo", "icono": "🧸", "desc": "Figuras flexibles y articuladas (print-in-place), rompecabezas, lanzadores (Nerf/frisbee), tanques, aviones, autos/motos, animales, anatomía, música, Navidad y Pascua.", "chips": ["flexi", "articulado", "juguete", "auto", "avion", "tanque", "anatomia", "musica"]}, {"rama": "Usos especiales", "icono": "⚙️", "desc": "Pack de prótesis para humanos y animales (requiere validación especializada, médica y de materiales) y artículos temáticos Cogonauts / cultura weed.", "chips": ["protesis", "cogonauts", "weed"]}];
+  const SEED_ITEMS = [];
+  const PAGE_SIZE = 24;
+  const DB_NAME = "Biblioteca3D_DB_v4";
+  const STORE_ITEMS = "imported_items";
+  const STORE_META = "meta";
+
+  // Exact normalized header alias tables (COM-013 + COM-015: preserves licencia, bytes, ruta, tipo_registro)
+  const HEADER_ALIASES = {
+    record_id: new Set(["record_id", "id_registro", "id_fuente", "id"]),
+    drive_id: new Set(["drive_id", "id_drive"]),
+    source_id: new Set(["source_id", "fuente", "carpeta_fuente"]),
+    pack_id: new Set(["pack_id", "pack", "paquete", "paquete_subcarpeta"]),
+    nombre: new Set(["titulo_normalizado", "nombre_modelo_o_pack", "nombre_archivo", "nombre_original", "nombre"]),
+    categoria: new Set(["categorias", "categoria", "rama"]),
+    tags: new Set(["etiquetas", "palabras_clave", "tags"]),
+    formato: new Set(["formato", "formatos", "extension"]),
+    url: new Set(["url_drive", "enlace_directo", "enlace_drive", "enlace", "url"]),
+    estado: new Set(["estado_auditoria", "estado_inventario", "estado"]),
+    notas: new Set(["notas_tecnicas", "notas_impresion", "observaciones", "pendientes", "control_chatgpt"]),
+    tipo_registro: new Set(["tipo_registro", "entity_type", "tipo"]),
+    bytes: new Set(["bytes", "tamano_bytes", "tamano_(bytes)", "tamano"]),
+    licencia: new Set(["licencia", "licencia_uso"]),
+    ruta: new Set(["ruta", "ruta_relativa", "path"])
+  };
+
+  // COM-015 FIX: Pack-based provenance classification (maps verified pack numbers to their exact branch)
+  const PACK_TO_RAMA = {
+    "01": "Soportes y uso diario",
+    "02": "Hogar, bazar y organización",
+    "03": "Hogar, bazar y organización",
+    "04": "Coleccionables, cultura pop y cosplay",
+    "05": "Hogar, bazar y organización",
+    "06": "Hogar, bazar y organización",
+    "07": "Coleccionables, cultura pop y cosplay",
+    "08": "Juguetes, didácticos y modelismo",
+    "09": "Juguetes, didácticos y modelismo",
+    "10": "Juguetes, didácticos y modelismo",
+    "11": "Soportes y uso diario",
+    "12": "Coleccionables, cultura pop y cosplay",
+    "13": "Juguetes, didácticos y modelismo",
+    "14": "Coleccionables, cultura pop y cosplay",
+    "15": "Coleccionables, cultura pop y cosplay",
+    "16": "Coleccionables, cultura pop y cosplay",
+    "17": "Juguetes, didácticos y modelismo",
+    "18": "Llaveros y merchandising",
+    "19": "Usos especiales",
+    "20": "Juguetes, didácticos y modelismo",
+    "21": "Hogar, bazar y organización",
+    "22": "Coleccionables, cultura pop y cosplay",
+    "23": "Coleccionables, cultura pop y cosplay",
+    "24": "Usos especiales",
+    "25": "Hogar, bazar y organización",
+    "26": "Juguetes, didácticos y modelismo",
+    "27": "Coleccionables, cultura pop y cosplay",
+    "28": "Juguetes, didácticos y modelismo",
+    "29": "Coleccionables, cultura pop y cosplay",
+    "30": "Juguetes, didácticos y modelismo",
+    "31": "Juguetes, didácticos y modelismo",
+    "32": "Coleccionables, cultura pop y cosplay",
+    "33": "Juguetes, didácticos y modelismo",
+    "34": "Hogar, bazar y organización",
+    "35": "Juguetes, didácticos y modelismo",
+    "36": "Usos especiales",
+    "37": "Coleccionables, cultura pop y cosplay",
+    "38": "Juguetes, didácticos y modelismo",
+    "39": "Juguetes, didácticos y modelismo",
+    "40": "Soportes y uso diario"
+  };
+
+  const SYNONYM_GROUPS = [
+    ["soporte", "stand", "holder", "mount", "bracket", "dock", "rack"],
+    ["llavero", "keychain", "keyring", "portachiavi"],
+    ["maceta", "planter", "pot", "flowerpot", "suculenta", "vase", "florero"],
+    ["taller", "tool", "herramienta", "wrench", "llaves", "carpinteria", "jig", "clamp", "prensa"],
+    ["puntas", "bit", "destornillador", "screwdriver", "drill", "taladro"],
+    ["hogar", "home", "house", "gadget", "organizador", "organizer", "storage", "cabinet", "box", "caja", "drawer", "cajon", "container", "contenedor"],
+    ["cinta", "tape", "dispensador", "dispenser"],
+    ["jabonera", "soap", "esponja", "sponge", "bathroom", "bano", "toothpaste", "dentifrico"],
+    ["cocina", "kitchen", "spaghetti", "pasta", "bottle", "botella", "opener", "destapador", "funnel", "embudo"],
+    ["mosqueton", "carabiner", "clip", "hook", "gancho", "hanger", "percha"],
+    ["reloj", "clock", "watch"],
+    ["juguete", "toy", "blaster", "nerf", "frisbee", "game", "juego"],
+    ["lampara", "lamp", "velador", "light", "litofania", "led"],
+    ["taza", "mug", "cup", "mate", "coaster", "posavasos"],
+    ["cable", "wire", "cord", "chain", "hose", "manguera", "connector", "conector"],
+    ["muro", "wall", "pared", "frame", "cuadro", "shelf", "estante"],
+    ["perro", "perros", "dog", "pet", "mascota", "mascotas", "cat", "gato"],
+    ["auto", "autos", "car", "moto", "vehiculo", "bike", "bici"],
+    ["avion", "aviones", "plane", "aircraft"],
+    ["cortante", "cutter", "cookie", "reposteria"],
+    ["repuesto", "part", "spare", "ventilador", "fan", "tobera", "duct", "hinge", "bisagra"]
+  ];
+
+  const SYN_MAP = new Map();
+  SYNONYM_GROUPS.forEach(group => {
+    group.forEach(term => {
+      const set = SYN_MAP.get(term) || new Set();
+      group.forEach(other => set.add(other));
+      SYN_MAP.set(term, set);
+    });
+  });
+
+  let importedItems = [];
+  let favIds = new Set();
+  let onlyFavs = false;
+  let currentPage = 1;
+  let allItems = [];
+
+  function norm(str) {
+    return String(str || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .trim();
+  }
+
+  function normHeader(str) {
+    return norm(str).replace(/[^a-z0-9()]+/g, "_").replace(/^_+|_+$/g, "");
+  }
+
+  function formatBytes(raw) {
+    const n = Number(raw);
+    if (!raw || !Number.isFinite(n) || n <= 0) return "";
+    if (n < 1024) return n + " B";
+    if (n < 1024 * 1024) return (n / 1024).toFixed(1) + " KB";
+    if (n < 1024 * 1024 * 1024) return (n / (1024 * 1024)).toFixed(1) + " MB";
+    return (n / (1024 * 1024 * 1024)).toFixed(2) + " GB";
+  }
+
+  function safeDriveUrl(raw) {
+    if (!raw) return "";
+    try {
+      const u = new URL(String(raw).trim());
+      if (u.protocol !== "https:") return "";
+      if (u.hostname === "drive.google.com" || u.hostname === "docs.google.com") {
+        return u.href;
+      }
+      return "";
+    } catch {
+      return "";
+    }
+  }
+
+  function extractDriveId(url) {
+    if (!url) return "";
+    const m = String(url).match(/\/(?:d|folders)\/([a-zA-Z0-9_-]{10,})/);
+    return m ? m[1] : "";
+  }
+
+  function normalizeEntityType(rawType, fmtRaw, url) {
+    const t = norm(rawType);
+    const f = norm(fmtRaw);
+    if (t === "pack" || t === "paquete") return "pack";
+    if (t === "folder" || t === "carpeta" || f === "carpeta" || f === "folder") return "folder";
+    if (t === "collection" || t === "coleccion") return "collection";
+    if (t === "group" || t === "grupo") return "group";
+    if (t === "record" || t === "registro") return "record";
+    if (t === "file" || t === "archivo") return "file";
+    if (url && url.includes("/drive/folders/")) return "folder";
+    return "file";
+  }
+
+  function computeDedupKey(it) {
+    const etype = norm(it.entity_type || "record");
+    const src = norm(it.source_id || "");
+    const pId = norm(it.pack_id || "");
+    const recId = norm(it.id || "");
+    const dId = String(it.drive_id || "").trim();
+
+    if (etype === "pack" && src && pId) {
+      return "pack:" + src + ":" + pId;
+    }
+    if ((etype === "file" || etype === "folder") && dId) {
+      return etype + ":" + dId;
+    }
+    if (recId) {
+      return "rec:" + recId;
+    }
+    if (dId) {
+      return "drive:" + dId;
+    }
+    return "name:" + norm(it.fuente) + ":" + norm(it.nombre);
+  }
+
+  function openDB() {
+    return new Promise((resolve, reject) => {
+      if (!("indexedDB" in window)) return reject(new Error("IndexedDB no disponible"));
+      const req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(STORE_ITEMS)) db.createObjectStore(STORE_ITEMS, { keyPath: "dedupKey" });
+        if (!db.objectStoreNames.contains(STORE_META)) db.createObjectStore(STORE_META, { keyPath: "key" });
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error || new Error("Error al abrir IndexedDB"));
+    });
+  }
+
+  async function saveState() {
+    try {
+      const db = await openDB();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction([STORE_ITEMS, STORE_META], "readwrite");
+        const stItems = tx.objectStore(STORE_ITEMS);
+        stItems.clear();
+        importedItems.forEach(it => stItems.put(it));
+        tx.objectStore(STORE_META).put({ key: "favs", value: Array.from(favIds) });
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error || new Error("Error en transacción IndexedDB"));
+        tx.onabort = () => reject(tx.error || new Error("Transacción IndexedDB abortada"));
+      });
+      updateStorageBadge("IndexedDB activo");
+      return { ok: true, backend: "IndexedDB" };
+    } catch (errIdb) {
+      try {
+        localStorage.setItem("b3d_imported_v4", JSON.stringify(importedItems));
+        localStorage.setItem("b3d_favs_v4", JSON.stringify(Array.from(favIds)));
+        updateStorageBadge("localStorage activo");
+        return { ok: true, backend: "localStorage" };
+      } catch (errLs) {
+        updateStorageBadge("⚠️ Solo memoria (sin persistencia)");
+        return {
+          ok: false,
+          backend: "memory",
+          error: (errLs && errLs.message) || (errIdb && errIdb.message) || "Almacenamiento bloqueado o lleno"
+        };
+      }
+    }
+  }
+
+  async function loadState() {
+    try {
+      const db = await openDB();
+      importedItems = await new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_ITEMS, "readonly");
+        const req = tx.objectStore(STORE_ITEMS).getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+      const metaFavs = await new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_META, "readonly");
+        const req = tx.objectStore(STORE_META).get("favs");
+        req.onsuccess = () => resolve(req.result ? req.result.value : []);
+        req.onerror = () => reject(req.error);
+      });
+      favIds = new Set(metaFavs || []);
+      updateStorageBadge("IndexedDB activo");
+    } catch {
+      try {
+        importedItems = JSON.parse(localStorage.getItem("b3d_imported_v4") || "[]");
+        favIds = new Set(JSON.parse(localStorage.getItem("b3d_favs_v4") || "[]"));
+        updateStorageBadge("localStorage activo");
+      } catch {
+        importedItems = [];
+        favIds = new Set();
+        updateStorageBadge("⚠️ Solo memoria");
+      }
+    }
+  }
+
+  function updateStorageBadge(text) {
+    const el = document.getElementById("storageBadge");
+    if (el) el.textContent = "Almacenamiento: " + text;
+  }
+
+  // COM-015 FIX: Combine distinct notes instead of overwriting previous notes
+  function combineNotes(n1, n2) {
+    const a = String(n1 || "").trim();
+    const b = String(n2 || "").trim();
+    if (!a) return b;
+    if (!b) return a;
+    if (norm(a) === norm(b) || norm(a).includes(norm(b))) return a;
+    if (norm(b).includes(norm(a))) return b;
+    return a + " | " + b;
+  }
+
+  function mergeRecord(base, incoming) {
+    const mergedTags = Array.from(new Set([...(base.tags || []), ...(incoming.tags || [])])).slice(0, 14);
+    return Object.assign({}, base, incoming, {
+      fuente: base.fuente || incoming.fuente,
+      rama: (incoming.rama && incoming.rama !== "Importado (Sin clasificar)") ? incoming.rama : (base.rama || incoming.rama),
+      tags: mergedTags,
+      licencia: incoming.licencia || base.licencia || "",
+      bytes: incoming.bytes || base.bytes || "",
+      ruta: incoming.ruta || base.ruta || "",
+      nota: combineNotes(base.nota, incoming.nota),
+      estado: (base.estado === "warn" || incoming.estado === "warn") ? "warn" : "ok"
+    });
+  }
+
+  function rebuildAllItems() {
+    const map = new Map();
+    SEED_ITEMS.forEach(raw => {
+      const it = Object.assign({}, raw);
+      it.dedupKey = computeDedupKey(it);
+      map.set(it.dedupKey, it);
+    });
+    importedItems.forEach(raw => {
+      const it = Object.assign({}, raw);
+      it.dedupKey = computeDedupKey(it);
+      if (map.has(it.dedupKey)) {
+        map.set(it.dedupKey, mergeRecord(map.get(it.dedupKey), it));
+      } else {
+        map.set(it.dedupKey, it);
+      }
+    });
+    allItems = Array.from(map.values());
+    populateRamaSelect();
+  }
+
+  function parseCSV(text) {
+    const rows = [];
+    let row = [];
+    let field = "";
+    let inQuotes = false;
+    const clean = text.replace(/^\uFEFF/, "");
+    for (let i = 0; i < clean.length; i++) {
+      const ch = clean[i];
+      if (inQuotes) {
+        if (ch === '"') {
+          if (clean[i + 1] === '"') { field += '"'; i++; }
+          else inQuotes = false;
+        } else {
+          field += ch;
+        }
+      } else {
+        if (ch === '"') inQuotes = true;
+        else if (ch === ",") { row.push(field); field = ""; }
+        else if (ch === "\n") { row.push(field); rows.push(row); row = []; field = ""; }
+        else if (ch === "\r") { /* skip */ }
+        else field += ch;
+      }
+    }
+    if (field.length > 0 || row.length > 0) {
+      row.push(field);
+      rows.push(row);
+    }
+    return rows.filter(r => r.some(c => c.trim() !== ""));
+  }
+
+  // COM-015 FIX: Provenance-first classification (pack number -> source -> keywords -> Sin clasificar)
+  function resolveRama(catRaw, sourceId, packId, text) {
+    if (MAPA.some(m => m.rama === catRaw)) return catRaw;
+
+    // 1. Verified pack number provenance (e.g., Pack 21 -> Hogar, Pack 22 -> Coleccionables)
+    const pKey = String(packId || "").trim().padStart(2, "0");
+    if (PACK_TO_RAMA[pKey]) return PACK_TO_RAMA[pKey];
+
+    // 2. Verified technical source provenance
+    const src = norm(sourceId);
+    if (src === "f-04" || src === "f-05" || src.includes("manufacturing") || src.includes("reprap")) {
+      return "Taller, herramientas y repuestos técnicos";
+    }
+
+    // 3. Keyword fallback (conservative)
+    const t = norm(catRaw + " " + text);
+    if (/mate|maceta|lampara|cortante|taza|gadget|hogar|muro|jabonera|dispensador|portallave|organis|kitchen|home|bath|container|box|drawer|shelf|coaster/.test(t)) return "Hogar, bazar y organización";
+    if (/soporte|stand|mount|holder|celular|joystick|perro|neon|sublimacion|mosqueton|rack|hook|hanger/.test(t)) return "Soportes y uso diario";
+    if (/taller|llave|punta|carpinteria|orca|farmbot|reprap|tobera|ventilador|endstop|cable|bracket|tool|wrench|clamp|drill|jig|hose/.test(t)) return "Taller, herramientas y repuestos técnicos";
+    if (/llavero|keychain|baioli|nombre|wac|ruedas salvajes/.test(t)) return "Llaveros y merchandising";
+    if (/anime|dragon ball|marvel|star wars|funko|cosplay|disney|chibi|cartoon|hello kitty|rol|cuento|akira|naruto/.test(t)) return "Coleccionables, cultura pop y cosplay";
+    if (/flexi|articulad|juguete|toy|auto|moto|avion|tanque|militar|animal|anatomia|musica|navidad|pascua|rompecabeza|blaster|nerf/.test(t)) return "Juguetes, didácticos y modelismo";
+    if (/protesis|cogonaut|weed/.test(t)) return "Usos especiales";
+    return "Importado (Sin clasificar)";
+  }
+
+  function buildHeaderIndex(rawHeaders) {
+    const idxMap = {};
+    const normalized = rawHeaders.map(normHeader);
+    Object.keys(HEADER_ALIASES).forEach(field => {
+      const aliases = HEADER_ALIASES[field];
+      idxMap[field] = normalized.findIndex(h => aliases.has(h));
+    });
+    return idxMap;
+  }
+
+  function mapHeaderRow(idxMap, cols, fileName, rowIndex) {
+    const get = (field) => {
+      const i = idxMap[field];
+      return (i !== undefined && i >= 0 && cols[i] !== undefined) ? cols[i].trim() : "";
+    };
+
+    const nombre = get("nombre");
+    if (!nombre) return null;
+
+    const rawUrl = get("url");
+    const url = safeDriveUrl(rawUrl);
+    const driveId = get("drive_id") || extractDriveId(url);
+    const sourceRaw = get("source_id");
+    const packRaw = get("pack_id");
+    const recIdRaw = get("record_id");
+    const fmtRaw = get("formato");
+    const catRaw = get("categoria");
+    const estadoRaw = get("estado");
+    const notas = get("notas");
+    const tagsRaw = get("tags");
+    const tipoRegRaw = get("tipo_registro");
+    const bytesRaw = get("bytes");
+    const licenciaRaw = get("licencia");
+    const rutaRaw = get("ruta");
+    const fnameNorm = norm(fileName);
+
+    let entityType = normalizeEntityType(tipoRegRaw, fmtRaw, url);
+    let sourceId = sourceRaw.toUpperCase();
+    let packId = packRaw;
+
+    const isControlVol2 = fnameNorm.includes("control_volumen_2") || (!fmtRaw && !sourceRaw && /^\d{2}$/.test(packRaw) && Number(packRaw) >= 21 && Number(packRaw) <= 40);
+    if (isControlVol2) {
+      entityType = "pack";
+      sourceId = "F-02";
+      packId = packRaw.padStart(2, "0");
+    } else if (recIdRaw && /^b3d-/i.test(recIdRaw)) {
+      entityType = "record";
+      sourceId = sourceId || "F-06";
+    } else if (!driveId && recIdRaw) {
+      entityType = "record";
+    }
+
+    const fmt = (entityType === "pack" || entityType === "folder")
+      ? "CARPETA"
+      : (fmtRaw ? fmtRaw.toUpperCase() : (nombre.includes(".") ? nombre.split(".").pop().toUpperCase() : "ARCHIVO"));
+
+    const id = recIdRaw || (entityType === "pack" && sourceId === "F-02" ? ("V2-" + packId) : (driveId || ("CSV-" + rowIndex)));
+
+    const tags = tagsRaw
+      ? tagsRaw.split(/[,;|]/).map(s => s.trim()).filter(Boolean)
+      : [fmt.toLowerCase(), packRaw ? ("pack " + packRaw) : ""].filter(Boolean);
+
+    const isWarn = /corrupto|alerta|sospechoso|error|protesis|critico/.test(norm(estadoRaw + " " + notas + " " + nombre));
+    const rama = resolveRama(catRaw, sourceId || fnameNorm, packId, packRaw + " " + rutaRaw + " " + nombre + " " + tags.join(" "));
+
+    return {
+      id: id,
+      entity_type: entityType,
+      source_id: sourceId || fileName.replace(/\.csv$/i, ""),
+      pack_id: packId,
+      drive_id: driveId,
+      fuente: sourceRaw ? (packRaw ? sourceRaw + " · Pack " + packRaw : sourceRaw) : fileName.replace(/\.csv$/i, ""),
+      rama: rama,
+      nombre: nombre,
+      tags: tags.slice(0, 12),
+      fmt: fmt,
+      url: url,
+      tipo_enlace: url ? (entityType === "pack" ? "Carpeta directa (Control Vol. 2)" : (entityType === "folder" ? "Subcarpeta Drive" : "Enlace Drive")) : "Sin enlace válido",
+      licencia: licenciaRaw || "Por verificar",
+      bytes: bytesRaw,
+      ruta: rutaRaw || (packRaw ? ("Pack " + packRaw) : ""),
+      nota: [estadoRaw, notas].filter(Boolean).join(" — "),
+      estado: isWarn ? "warn" : "ok"
+    };
+  }
+
+  function populateRamaSelect() {
+    const sel = document.getElementById("ramaFilter");
+    const prev = sel.value;
+    sel.textContent = "";
+    const optAll = document.createElement("option");
+    optAll.value = "";
+    optAll.textContent = "Todas las ramas";
+    sel.appendChild(optAll);
+
+    const known = new Set(MAPA.map(m => m.rama));
+    MAPA.forEach(r => {
+      const opt = document.createElement("option");
+      opt.value = r.rama;
+      opt.textContent = r.icono + " " + r.rama;
+      sel.appendChild(opt);
+    });
+    const extras = new Set();
+    allItems.forEach(it => {
+      if (it.rama && !known.has(it.rama)) extras.add(it.rama);
+    });
+    extras.forEach(extra => {
+      const opt = document.createElement("option");
+      opt.value = extra;
+      opt.textContent = "📂 " + extra;
+      sel.appendChild(opt);
+    });
+    if (Array.from(sel.options).some(o => o.value === prev)) sel.value = prev;
+  }
+
+  function renderMapa() {
+    const grid = document.getElementById("mapaGrid");
+    grid.textContent = "";
+
+    MAPA.forEach(r => {
+      const count = allItems.filter(it => it.rama === r.rama).length;
+      const card = document.createElement("div");
+      card.className = "rubro-card";
+
+      const head = document.createElement("div");
+      head.className = "rubro-head";
+      head.addEventListener("click", () => filterByRama(r.rama));
+
+      const title = document.createElement("div");
+      title.className = "rubro-title";
+      title.textContent = r.icono + " " + r.rama;
+
+      const badge = document.createElement("span");
+      badge.className = "badge";
+      badge.textContent = count + " reg. →";
+
+      head.appendChild(title);
+      head.appendChild(badge);
+
+      const desc = document.createElement("div");
+      desc.className = "rubro-desc";
+      desc.textContent = r.desc;
+
+      const chips = document.createElement("div");
+      chips.className = "chips";
+      r.chips.forEach(c => {
+        const chip = document.createElement("span");
+        chip.className = "chip";
+        chip.textContent = "#" + c;
+        chip.addEventListener("click", (e) => {
+          e.stopPropagation();
+          filterByChip(c);
+        });
+        chips.appendChild(chip);
+      });
+
+      card.appendChild(head);
+      card.appendChild(desc);
+      card.appendChild(chips);
+      grid.appendChild(card);
+    });
+  }
+
+  function setView(v) {
+    document.getElementById("tabMapa").classList.toggle("active", v === "mapa");
+    document.getElementById("tabCat").classList.toggle("active", v === "catalogo");
+    document.getElementById("secMapa").classList.toggle("hidden", v !== "mapa");
+  }
+
+  function filterByRama(rama) {
+    document.getElementById("q").value = "";
+    document.getElementById("ramaFilter").value = rama;
+    onlyFavs = false;
+    updateFavBtn();
+    currentPage = 1;
+    setView("catalogo");
+    renderResults();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function filterByChip(tag) {
+    document.getElementById("ramaFilter").value = "";
+    document.getElementById("q").value = tag;
+    onlyFavs = false;
+    updateFavBtn();
+    currentPage = 1;
+    setView("catalogo");
+    renderResults();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function updateFavBtn() {
+    document.getElementById("favCount").textContent = String(favIds.size);
+    document.getElementById("btnFavFilter").classList.toggle("btn-fav-active", onlyFavs);
+  }
+
+  function matchesQuery(it, tokens) {
+    if (!tokens.length) return true;
+    const hay = norm([it.id, it.fuente, it.rama, it.nombre, (it.tags || []).join(" "), it.nota, it.fmt, it.ruta, it.licencia].join(" "));
+    return tokens.every(tok => {
+      if (hay.includes(tok)) return true;
+      const syns = SYN_MAP.get(tok);
+      if (!syns) return false;
+      for (const s of syns) {
+        if (hay.includes(s)) return true;
+      }
+      return false;
+    });
+  }
+
+  function renderResults() {
+    const qRaw = document.getElementById("q").value;
+    const tokens = norm(qRaw).split(/\s+/).filter(Boolean);
+    const rama = document.getElementById("ramaFilter").value;
+    const fmt = norm(document.getElementById("fmtFilter").value);
+
+    const filtered = allItems.filter(it => {
+      if (onlyFavs && !favIds.has(it.dedupKey)) return false;
+      if (rama && it.rama !== rama) return false;
+      if (fmt) {
+        const itFmt = norm(it.fmt);
+        if (fmt === "rar") {
+          if (!itFmt.includes("rar") && !itFmt.includes("7z")) return false;
+        } else if (!itFmt.includes(fmt)) {
+          return false;
+        }
+      }
+      return matchesQuery(it, tokens);
+    });
+
+    document.getElementById("totalCount").textContent = String(allItems.length);
+    const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+    if (currentPage > totalPages) currentPage = totalPages;
+
+    const start = (currentPage - 1) * PAGE_SIZE;
+    const pageItems = filtered.slice(start, start + PAGE_SIZE);
+
+    document.getElementById("resultStats").textContent =
+      `Mostrando ${pageItems.length} de ${filtered.length} coincidencias (Total en base: ${allItems.length})`;
+    document.getElementById("activeFilterLabel").textContent =
+      onlyFavs ? "Filtro: Solo Favoritos" : (rama ? "Rama: " + rama : (qRaw.trim() ? 'Búsqueda: "' + qRaw.trim() + '"' : ""));
+
+    const grid = document.getElementById("resultsGrid");
+    grid.textContent = "";
+
+    if (!pageItems.length) {
+      const empty = document.createElement("div");
+      empty.className = "rubro-card";
+      empty.style.gridColumn = "1 / -1";
+      empty.textContent = allItems.length === 0
+        ? "Aún no cargaste datos en esta PWA. Tocá «Importar CSV / JSON» arriba para cargar Control_Volumen_2.csv e Inventario_Pack_21.csv."
+        : "No se encontraron coincidencias. Probá otra palabra clave (en español o inglés) o pedile a Gemini y ChatGPT que lo diseñen.";
+      grid.appendChild(empty);
+      renderPager(0, 1);
+      return;
+    }
+
+    pageItems.forEach(it => {
+      const card = document.createElement("div");
+      card.className = "item-card" + (it.estado === "warn" ? " warn" : "");
+
+      const topBlock = document.createElement("div");
+      const topRow = document.createElement("div");
+      topRow.className = "item-top";
+
+      const metaId = document.createElement("span");
+      metaId.className = "item-meta";
+      metaId.textContent = it.id + " · " + it.fuente;
+
+      const rightControls = document.createElement("div");
+      rightControls.style.display = "flex";
+      rightControls.style.gap = "6px";
+      rightControls.style.alignItems = "center";
+
+      const badge = document.createElement("span");
+      badge.className = "badge" + (it.estado === "warn" ? " warn" : "");
+      badge.textContent = it.fmt || "ARCHIVO";
+
+      const favBtn = document.createElement("button");
+      favBtn.type = "button";
+      const isFav = favIds.has(it.dedupKey);
+      favBtn.className = "fav-btn" + (isFav ? " is-fav" : "");
+      favBtn.title = isFav ? "Quitar de favoritos" : "Guardar en favoritos";
+      favBtn.textContent = isFav ? "★" : "☆";
+      favBtn.addEventListener("click", async () => {
+        if (favIds.has(it.dedupKey)) favIds.delete(it.dedupKey);
+        else favIds.add(it.dedupKey);
+        updateFavBtn();
+        const res = await saveState();
+        if (!res.ok) setImportMsg("⚠️ Favorito en memoria: falló el guardado local (" + res.error + ").", "warn");
+        renderResults();
+      });
+
+      rightControls.appendChild(badge);
+      rightControls.appendChild(favBtn);
+      topRow.appendChild(metaId);
+      topRow.appendChild(rightControls);
+
+      const titleEl = document.createElement("div");
+      titleEl.className = "item-title";
+      titleEl.textContent = it.nombre;
+
+      const metaRama = document.createElement("div");
+      metaRama.className = "item-meta";
+      metaRama.textContent = it.rama + (it.tipo_enlace ? " · " + it.tipo_enlace : "");
+
+      topBlock.appendChild(topRow);
+      topBlock.appendChild(titleEl);
+      topBlock.appendChild(metaRama);
+
+      // Specs line (size, license, path) — COM-015
+      const specsParts = [];
+      const sz = formatBytes(it.bytes);
+      if (sz) specsParts.push("📦 " + sz);
+      if (it.licencia) specsParts.push("⚖️ " + it.licencia);
+      if (it.ruta) specsParts.push("📁 " + it.ruta);
+      if (specsParts.length) {
+        const specsEl = document.createElement("div");
+        specsEl.className = "item-specs";
+        specsEl.textContent = specsParts.join("  ·  ");
+        topBlock.appendChild(specsEl);
+      }
+
+      const noteEl = document.createElement("div");
+      noteEl.className = "item-note";
+      noteEl.textContent = it.nota || "";
+
+      const footer = document.createElement("div");
+      footer.className = "item-footer";
+
+      const chipsDiv = document.createElement("div");
+      chipsDiv.className = "chips";
+      (it.tags || []).slice(0, 4).forEach(t => {
+        const chip = document.createElement("span");
+        chip.className = "chip";
+        chip.textContent = "#" + t;
+        chip.addEventListener("click", () => filterByChip(t));
+        chipsDiv.appendChild(chip);
+      });
+      footer.appendChild(chipsDiv);
+
+      const validUrl = safeDriveUrl(it.url);
+      if (validUrl) {
+        const a = document.createElement("a");
+        a.className = "btn";
+        a.href = validUrl;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.textContent = "Abrir Drive ↗";
+        footer.appendChild(a);
+      }
+
+      card.appendChild(topBlock);
+      card.appendChild(noteEl);
+      card.appendChild(footer);
+      grid.appendChild(card);
+    });
+
+    renderPager(filtered.length, totalPages);
+  }
+
+  function renderPager(totalFiltered, totalPages) {
+    const pager = document.getElementById("pager");
+    pager.textContent = "";
+    if (totalFiltered <= PAGE_SIZE) return;
+
+    const btnPrev = document.createElement("button");
+    btnPrev.type = "button";
+    btnPrev.className = "btn-ghost";
+    btnPrev.textContent = "← Anterior";
+    btnPrev.disabled = currentPage <= 1;
+    btnPrev.addEventListener("click", () => {
+      if (currentPage > 1) { currentPage--; renderResults(); window.scrollTo({ top: 0, behavior: "smooth" }); }
+    });
+
+    const label = document.createElement("span");
+    label.className = "item-meta";
+    label.textContent = `Página ${currentPage} de ${totalPages}`;
+
+    const btnNext = document.createElement("button");
+    btnNext.type = "button";
+    btnNext.className = "btn-ghost";
+    btnNext.textContent = "Siguiente →";
+    btnNext.disabled = currentPage >= totalPages;
+    btnNext.addEventListener("click", () => {
+      if (currentPage < totalPages) { currentPage++; renderResults(); window.scrollTo({ top: 0, behavior: "smooth" }); }
+    });
+
+    pager.appendChild(btnPrev);
+    pager.appendChild(label);
+    pager.appendChild(btnNext);
+  }
+
+  function setImportMsg(text, level) {
+    const el = document.getElementById("importMsg");
+    el.textContent = text;
+    el.className = level === "err" ? "status-err" : (level === "warn" ? "status-warn" : "status-ok");
+  }
+
+  async function handleFiles(files) {
+    let added = 0;
+    let updated = 0;
+    const byKey = new Map(importedItems.map(i => [i.dedupKey, i]));
+
+    for (const file of files) {
+      const text = await file.text();
+      if (/\.json$/i.test(file.name)) {
+        try {
+          const parsed = JSON.parse(text);
+          const arr = Array.isArray(parsed) ? parsed : (parsed.items || []);
+          arr.forEach((raw, idx) => {
+            if (!raw || !raw.nombre) return;
+            const item = {
+              id: String(raw.id || "JSON-" + idx),
+              entity_type: normalizeEntityType(raw.entity_type, raw.fmt, raw.url),
+              source_id: String(raw.source_id || ""),
+              pack_id: String(raw.pack_id || ""),
+              drive_id: String(raw.drive_id || ""),
+              fuente: String(raw.fuente || file.name),
+              rama: resolveRama(raw.rama || "", raw.source_id || "", raw.pack_id || "", raw.nombre),
+              nombre: String(raw.nombre),
+              tags: Array.isArray(raw.tags) ? raw.tags.map(String) : [],
+              fmt: String(raw.fmt || "ARCHIVO").toUpperCase(),
+              url: safeDriveUrl(raw.url),
+              tipo_enlace: String(raw.tipo_enlace || "Importado JSON"),
+              licencia: String(raw.licencia || "Por verificar"),
+              bytes: String(raw.bytes || ""),
+              ruta: String(raw.ruta || ""),
+              nota: String(raw.nota || ""),
+              estado: raw.estado === "warn" ? "warn" : "ok"
+            };
+            item.dedupKey = computeDedupKey(item);
+            if (byKey.has(item.dedupKey)) { byKey.set(item.dedupKey, mergeRecord(byKey.get(item.dedupKey), item)); updated++; }
+            else { byKey.set(item.dedupKey, item); added++; }
+          });
+        } catch {
+          setImportMsg("Error al leer JSON: " + file.name, "err");
+          return;
+        }
+      } else {
+        const rows = parseCSV(text);
+        if (rows.length < 2) continue;
+        const idxMap = buildHeaderIndex(rows[0]);
+        for (let i = 1; i < rows.length; i++) {
+          const mapped = mapHeaderRow(idxMap, rows[i], file.name, i);
+          if (!mapped) continue;
+          mapped.dedupKey = computeDedupKey(mapped);
+          if (byKey.has(mapped.dedupKey)) { byKey.set(mapped.dedupKey, mergeRecord(byKey.get(mapped.dedupKey), mapped)); updated++; }
+          else { byKey.set(mapped.dedupKey, mapped); added++; }
+        }
+      }
+    }
+
+    importedItems = Array.from(byKey.values());
+    const saveRes = await saveState();
+    rebuildAllItems();
+    renderMapa();
+    currentPage = 1;
+    renderResults();
+
+    if (saveRes.ok) {
+      setImportMsg(`✓ Guardado en ${saveRes.backend}: ${added} nuevos, ${updated} actualizados.`, "ok");
+    } else {
+      setImportMsg(`⚠️ Cargados en memoria (${added} nuevos, ${updated} act.), pero FALLÓ el guardado local (${saveRes.error}). Usá «Exportar JSON» como respaldo.`, "warn");
+    }
+  }
+
+  function exportJSON() {
+    const payload = {
+      version: "0.4",
+      exported_at: new Date().toISOString(),
+      total: allItems.length,
+      items: allItems
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "Biblioteca_3D_Catalogo_Export_v0.4.json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  document.getElementById("q").addEventListener("input", () => { currentPage = 1; renderResults(); });
+  document.getElementById("ramaFilter").addEventListener("change", () => { currentPage = 1; renderResults(); });
+  document.getElementById("fmtFilter").addEventListener("change", () => { currentPage = 1; renderResults(); });
+  document.getElementById("tabMapa").addEventListener("click", () => setView("mapa"));
+  document.getElementById("tabCat").addEventListener("click", () => setView("catalogo"));
+  document.getElementById("btnToggleImport").addEventListener("click", () => {
+    document.getElementById("importBox").classList.toggle("open");
+  });
+  document.getElementById("btnExportJson").addEventListener("click", exportJSON);
+  document.getElementById("btnFavFilter").addEventListener("click", () => {
+    onlyFavs = !onlyFavs;
+    updateFavBtn();
+    currentPage = 1;
+    setView("catalogo");
+    renderResults();
+  });
+  document.getElementById("btnReset").addEventListener("click", () => {
+    document.getElementById("q").value = "";
+    document.getElementById("ramaFilter").value = "";
+    document.getElementById("fmtFilter").value = "";
+    onlyFavs = false;
+    updateFavBtn();
+    currentPage = 1;
+    renderResults();
+  });
+  document.getElementById("fileInput").addEventListener("change", (e) => {
+    if (e.target.files && e.target.files.length) handleFiles(e.target.files);
+  });
+  document.getElementById("btnClearImported").addEventListener("click", async () => {
+    importedItems = [];
+    const res = await saveState();
+    rebuildAllItems();
+    renderMapa();
+    currentPage = 1;
+    renderResults();
+    if (res.ok) setImportMsg("Registros importados eliminados de " + res.backend + ".", "ok");
+    else setImportMsg("Importados borrados de memoria (almacenamiento local no disponible).", "warn");
+  });
+
+  loadState().then(() => {
+    rebuildAllItems();
+    updateFavBtn();
+    renderMapa();
+    renderResults();
+  });
+
+  if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+})();
+</script>
+</body>
+</html>
